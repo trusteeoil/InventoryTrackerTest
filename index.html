@@ -544,10 +544,18 @@
         ocrBusy = true;
 
         try {
-          const frame = captureFrame();
-          const result = await Tesseract.recognize(frame, "eng", {
-            logger: () => {}
-          });
+          const frame = captureFrame(mode);
+          const ocrOptions = mode === "weight"
+            ? {
+                logger: () => {},
+                tessedit_pageseg_mode: "7",
+                tessedit_char_whitelist: "0123456789.kgG "
+              }
+            : {
+                logger: () => {},
+                tessedit_pageseg_mode: "6"
+              };
+          const result = await Tesseract.recognize(frame, "eng", ocrOptions);
 
           const text = (result.data.text || "").trim();
           const confidence = Number(result.data.confidence || 0);
@@ -564,7 +572,7 @@
         } finally {
           ocrBusy = false;
         }
-      }, 2200);
+      }, mode === "weight" ? 1100 : 1700);
     }
 
     function stopOcrLoop() {
@@ -575,7 +583,7 @@
       ocrBusy = false;
     }
 
-    function captureFrame() {
+    function captureFrame(mode) {
       const w = el.ocrVideo.videoWidth || 640;
       const h = el.ocrVideo.videoHeight || 480;
       const scale = w > 900 ? 900 / w : 1;
@@ -587,8 +595,69 @@
       const ctx = el.ocrCanvas.getContext("2d", { willReadFrequently: true });
       ctx.drawImage(el.ocrVideo, 0, 0, tw, th);
 
+      const region = getOverlayRegion(tw, th);
+      const source = ctx.getImageData(region.x, region.y, region.w, region.h);
+      const processed = mode === "weight"
+        ? preprocessWeightImage(source)
+        : preprocessSpecsImage(source);
+
+      // Keep OCR in memory only: draw processed region to hidden canvas.
+      el.ocrCanvas.width = processed.width;
+      el.ocrCanvas.height = processed.height;
+      const ctx2 = el.ocrCanvas.getContext("2d", { willReadFrequently: true });
+      ctx2.putImageData(processed, 0, 0);
+
       // Return image data URL for in-memory OCR processing only.
       return el.ocrCanvas.toDataURL("image/jpeg", 0.75);
+    }
+
+    function getOverlayRegion(w, h) {
+      const x = Math.max(0, Math.floor(w * 0.12));
+      const y = Math.max(0, Math.floor(h * 0.2));
+      const rw = Math.max(1, Math.floor(w * 0.76));
+      const rh = Math.max(1, Math.floor(h * 0.6));
+      return { x, y, w: rw, h: rh };
+    }
+
+    function preprocessWeightImage(imageData) {
+      const { width, height, data } = imageData;
+      const out = new ImageData(width, height);
+      const o = out.data;
+
+      // Convert to high-contrast binary image to isolate 7-segment style digits.
+      for (let i = 0; i < data.length; i += 4) {
+        const r = data[i];
+        const g = data[i + 1];
+        const b = data[i + 2];
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        const boost = lum > 125 ? 255 : 0;
+        o[i] = boost;
+        o[i + 1] = boost;
+        o[i + 2] = boost;
+        o[i + 3] = 255;
+      }
+      return out;
+    }
+
+    function preprocessSpecsImage(imageData) {
+      const { width, height, data } = imageData;
+      const out = new ImageData(width, height);
+      const o = out.data;
+
+      // Grayscale + contrast stretch to improve printed-label text.
+      for (let i = 0; i < data.length; i += 4) {
+        const r = data[i];
+        const g = data[i + 1];
+        const b = data[i + 2];
+        let lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        lum = (lum - 95) * 1.7 + 95;
+        lum = Math.max(0, Math.min(255, lum));
+        o[i] = lum;
+        o[i + 1] = lum;
+        o[i + 2] = lum;
+        o[i + 3] = 255;
+      }
+      return out;
     }
 
     // --- OCR text parsing helpers ---
@@ -607,7 +676,7 @@
         .split(/\r?\n/)
         .map((s) => s.trim())
         .filter(Boolean);
-      const up = raw.toUpperCase();
+      const up = normalizeOcr(raw).toUpperCase();
 
       let material = "";
       for (const m of MATERIALS) {
@@ -619,7 +688,10 @@
 
       let brand = "";
       if (lines.length) {
-        const candidate = lines.find((line) => /[A-Za-z]{3,}/.test(line)) || "";
+        const candidate = lines.find((line) => {
+          const v = line.toUpperCase();
+          return /[A-Z]{3,}/.test(v) && !MATERIALS.includes(v.replace(/\s+/g, ""));
+        }) || "";
         brand = candidate.replace(/[^A-Za-z0-9+\- ]/g, "").trim();
         if (brand.length > 24) brand = brand.slice(0, 24).trim();
       }
@@ -639,8 +711,9 @@
     }
 
     function handleWeightText(text, confidence) {
-      const parsed = parseWeightGrams(text);
-      el.detectedText.value = text || "";
+      const normalized = normalizeOcr(text || "");
+      const parsed = parseWeightGrams(normalized);
+      el.detectedText.value = normalized || "";
 
       if (!parsed) {
         setModalStatus(`No valid weight detected. OCR confidence ${confidence.toFixed(1)}%`, "warn");
@@ -658,7 +731,7 @@
 
     function parseWeightGrams(raw) {
       if (!raw) return null;
-      const clean = raw.replace(/,/g, ".");
+      const clean = normalizeOcr(raw).replace(/,/g, ".");
 
       const kgMatch = clean.match(/(\d+(?:\.\d+)?)\s*kg/i);
       if (kgMatch) {
@@ -685,6 +758,17 @@
       }
 
       return null;
+    }
+
+    function normalizeOcr(text) {
+      return String(text || "")
+        .replace(/[|]/g, "1")
+        .replace(/[Oo]/g, "0")
+        .replace(/[Ss]/g, "5")
+        .replace(/[Zz]/g, "2")
+        .replace(/[\[\]{}()]/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
     }
 
     function updateWeightCandidateUI() {
