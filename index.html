@@ -1,0 +1,818 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Filament Inventory Prototype</title>
+  <style>
+    /* --- Base layout and theme --- */
+    :root {
+      --bg: #0b1020;
+      --panel: #131b34;
+      --panel-2: #0f172a;
+      --text: #e5e7eb;
+      --muted: #93a0ba;
+      --accent: #3b82f6;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --border: #243254;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: radial-gradient(circle at top, #172554 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    .app {
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 18px 14px 36px;
+    }
+
+    .card {
+      background: linear-gradient(160deg, var(--panel) 0%, var(--panel-2) 100%);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+
+    h1, h2, h3 { margin: 8px 0 12px; }
+    h1 { font-size: 1.4rem; }
+    h2 { font-size: 1.1rem; }
+
+    .row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid #3b4f7d;
+      background: #1d2d52;
+      color: var(--text);
+      padding: 11px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 600;
+      width: 100%;
+    }
+
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn.primary {
+      background: linear-gradient(180deg, #3b82f6, #2563eb);
+      border-color: #60a5fa;
+    }
+
+    .btn.success {
+      background: linear-gradient(180deg, #10b981, #059669);
+      border-color: #34d399;
+    }
+
+    .btn.warn {
+      background: linear-gradient(180deg, #f59e0b, #d97706);
+      border-color: #fbbf24;
+      color: #111827;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    textarea {
+      width: 100%;
+      background: #0b1227;
+      border: 1px solid #334a77;
+      color: var(--text);
+      border-radius: 9px;
+      padding: 10px;
+      font-size: 1rem;
+    }
+
+    textarea {
+      min-height: 110px;
+      resize: vertical;
+    }
+
+    .muted { color: var(--muted); }
+    .hidden { display: none !important; }
+
+    .recent-list {
+      display: grid;
+      gap: 8px;
+    }
+
+    .recent-item {
+      border: 1px solid #2f436d;
+      border-radius: 10px;
+      padding: 10px;
+      background: rgba(15, 23, 42, 0.7);
+      cursor: pointer;
+    }
+
+    .recent-item strong { color: #bfdbfe; }
+    .pill {
+      display: inline-block;
+      border-radius: 999px;
+      padding: 3px 8px;
+      font-size: 0.75rem;
+      border: 1px solid #38507d;
+      color: #bfdbfe;
+      margin-left: 8px;
+    }
+
+    .status {
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      border: 1px solid #3b4f7d;
+      background: #0d1731;
+      font-size: 0.92rem;
+    }
+
+    .status.ok { border-color: #1f9d76; }
+    .status.warn { border-color: #b97913; }
+
+    /* --- Scanner modal and camera overlay --- */
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.87);
+      z-index: 1000;
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+      padding: 10px;
+    }
+
+    .modal-inner {
+      width: 100%;
+      max-width: 760px;
+      background: #0b1227;
+      border: 1px solid #2d4470;
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      max-height: 100%;
+    }
+
+    .modal-head {
+      padding: 10px;
+      border-bottom: 1px solid #2d4470;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .cam-wrap {
+      position: relative;
+      background: #030712;
+      min-height: 260px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #qr-reader,
+    #ocr-video {
+      width: 100%;
+      max-height: 56vh;
+      object-fit: cover;
+    }
+
+    .overlay-box {
+      position: absolute;
+      left: 12%;
+      right: 12%;
+      top: 20%;
+      bottom: 20%;
+      border: 2px dashed #f8fafc;
+      border-radius: 10px;
+      pointer-events: none;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding-top: 8px;
+      text-align: center;
+      font-weight: 700;
+      background: rgba(15, 23, 42, 0.07);
+    }
+
+    .overlay-box span {
+      background: rgba(15, 23, 42, 0.9);
+      padding: 4px 8px;
+      border-radius: 8px;
+      border: 1px solid #475569;
+    }
+
+    .modal-body {
+      padding: 10px;
+      overflow: auto;
+      display: grid;
+      gap: 10px;
+    }
+
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      white-space: pre-wrap;
+      font-size: 0.84rem;
+      background: #020617;
+      border: 1px solid #1e293b;
+      border-radius: 8px;
+      padding: 8px;
+      max-height: 180px;
+      overflow: auto;
+    }
+
+    @media (min-width: 720px) {
+      .grid.two {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .btn {
+        width: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <!-- --- Home screen section --- -->
+    <section id="home-screen" class="card">
+      <h1>Filament Inventory Prototype</h1>
+      <p class="muted">Prototype for QR + OCR workflow using local browser storage only.</p>
+      <button id="scan-qr-btn" class="btn primary">Scan Spool QR</button>
+      <div class="status warn" id="camera-note">
+        Camera usually requires HTTPS or localhost in many mobile browsers. If camera fails when opened directly as a file, serve this file on localhost.
+      </div>
+    </section>
+
+    <!-- --- Recent spools list section --- -->
+    <section class="card">
+      <h2>Recent Spools</h2>
+      <div id="recent-spools" class="recent-list"></div>
+    </section>
+
+    <!-- --- Spool detail/edit screen section --- -->
+    <section id="spool-screen" class="card hidden">
+      <h2>Spool Record</h2>
+      <div><strong>Inventory ID:</strong> <span id="inv-id-display"></span></div>
+
+      <div class="grid two" style="margin-top:10px;">
+        <div>
+          <label for="brand">Brand</label>
+          <input id="brand" type="text" placeholder="e.g., Elegoo" />
+        </div>
+        <div>
+          <label for="material">Material</label>
+          <input id="material" type="text" placeholder="e.g., PLA+" />
+        </div>
+        <div>
+          <label for="color">Color</label>
+          <input id="color" type="text" placeholder="e.g., Black" />
+        </div>
+        <div>
+          <label for="weight">Current Weight (g)</label>
+          <input id="weight" type="number" min="0" step="1" placeholder="e.g., 742" />
+        </div>
+      </div>
+
+      <div class="row" style="margin-top:12px;">
+        <button id="scan-specs-btn" class="btn">Scan Specs</button>
+        <button id="scan-weight-btn" class="btn warn">Scan Weight</button>
+        <button id="save-btn" class="btn success">Save</button>
+      </div>
+
+      <div id="weight-pending-wrap" class="status hidden" style="margin-top:10px;">
+        <div><strong>Detected Weight:</strong> <span id="detected-weight-text">-</span></div>
+        <div class="muted">Confidence: <span id="detected-weight-confidence">-</span></div>
+        <div style="margin-top:8px;">
+          <button id="use-weight-btn" class="btn success" disabled>Use Weight</button>
+        </div>
+      </div>
+
+      <div style="margin-top:10px;">
+        <label for="detected-text">Detected Text</label>
+        <textarea id="detected-text" placeholder="Raw OCR output will appear here"></textarea>
+      </div>
+
+      <div class="row" style="margin-top:8px;">
+        <button id="back-home-btn" class="btn">Back</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- --- Scanner/OCR modal section --- -->
+  <section id="scanner-modal" class="modal hidden" aria-hidden="true">
+    <div class="modal-inner">
+      <div class="modal-head">
+        <strong id="modal-title">Scanner</strong>
+        <button id="close-modal-btn" class="btn" style="width:auto; padding:7px 10px;">Close</button>
+      </div>
+      <div class="cam-wrap">
+        <div id="qr-reader" class="hidden"></div>
+        <video id="ocr-video" class="hidden" autoplay playsinline muted></video>
+        <div id="overlay-box" class="overlay-box hidden"><span></span></div>
+      </div>
+      <div class="modal-body">
+        <div id="modal-status" class="status">Initializing...</div>
+        <div id="ocr-preview" class="mono hidden"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Hidden canvas for in-memory OCR frame capture only (no file save) -->
+  <canvas id="ocr-canvas" class="hidden"></canvas>
+
+  <!-- CDN libraries: QR scanner and OCR -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+  <script>
+    // --- Storage and app state ---
+    const DB_KEY = "filamentInventorySpools_v1";
+    const RECENT_KEY = "filamentInventoryRecent_v1";
+    const MAX_RECENT = 10;
+    const MATERIALS = ["PLA", "PLA+", "PETG", "ABS", "ASA", "TPU", "NYLON"];
+
+    let db = loadDb();
+    let recentIds = loadRecent();
+    let currentId = null;
+
+    let qrScanner = null;
+    let ocrStream = null;
+    let ocrInterval = null;
+    let ocrBusy = false;
+    let latestWeightCandidate = null;
+
+    const el = {
+      homeScreen: document.getElementById("home-screen"),
+      spoolScreen: document.getElementById("spool-screen"),
+      scanQrBtn: document.getElementById("scan-qr-btn"),
+      recentSpools: document.getElementById("recent-spools"),
+      invIdDisplay: document.getElementById("inv-id-display"),
+      brand: document.getElementById("brand"),
+      material: document.getElementById("material"),
+      color: document.getElementById("color"),
+      weight: document.getElementById("weight"),
+      detectedText: document.getElementById("detected-text"),
+      scanSpecsBtn: document.getElementById("scan-specs-btn"),
+      scanWeightBtn: document.getElementById("scan-weight-btn"),
+      saveBtn: document.getElementById("save-btn"),
+      backHomeBtn: document.getElementById("back-home-btn"),
+      weightPendingWrap: document.getElementById("weight-pending-wrap"),
+      detectedWeightText: document.getElementById("detected-weight-text"),
+      detectedWeightConfidence: document.getElementById("detected-weight-confidence"),
+      useWeightBtn: document.getElementById("use-weight-btn"),
+
+      scannerModal: document.getElementById("scanner-modal"),
+      modalTitle: document.getElementById("modal-title"),
+      modalStatus: document.getElementById("modal-status"),
+      ocrPreview: document.getElementById("ocr-preview"),
+      closeModalBtn: document.getElementById("close-modal-btn"),
+      qrReader: document.getElementById("qr-reader"),
+      ocrVideo: document.getElementById("ocr-video"),
+      overlayBox: document.getElementById("overlay-box"),
+      overlayLabel: document.querySelector("#overlay-box span"),
+      ocrCanvas: document.getElementById("ocr-canvas")
+    };
+
+    // --- Event wiring ---
+    el.scanQrBtn.addEventListener("click", scanQr);
+    el.scanSpecsBtn.addEventListener("click", () => scanOcr("specs"));
+    el.scanWeightBtn.addEventListener("click", () => scanOcr("weight"));
+    el.saveBtn.addEventListener("click", saveCurrentSpool);
+    el.backHomeBtn.addEventListener("click", showHome);
+    el.closeModalBtn.addEventListener("click", closeScannerModal);
+    el.useWeightBtn.addEventListener("click", useDetectedWeight);
+
+    renderRecent();
+
+    // --- Navigation and rendering ---
+    function showHome() {
+      el.spoolScreen.classList.add("hidden");
+      el.homeScreen.classList.remove("hidden");
+      renderRecent();
+    }
+
+    function openSpool(id) {
+      currentId = id;
+      const spool = db[id] || { brand: "", material: "", color: "", weight: "" };
+      db[id] = spool;
+
+      el.invIdDisplay.textContent = id;
+      el.brand.value = spool.brand || "";
+      el.material.value = spool.material || "";
+      el.color.value = spool.color || "";
+      el.weight.value = Number.isFinite(spool.weight) ? spool.weight : "";
+      el.detectedText.value = "";
+
+      latestWeightCandidate = null;
+      updateWeightCandidateUI();
+
+      touchRecent(id);
+      persist();
+
+      el.homeScreen.classList.add("hidden");
+      el.spoolScreen.classList.remove("hidden");
+    }
+
+    function renderRecent() {
+      el.recentSpools.innerHTML = "";
+      if (!recentIds.length) {
+        el.recentSpools.innerHTML = '<div class="muted">No recent spools yet.</div>';
+        return;
+      }
+
+      recentIds.slice(0, MAX_RECENT).forEach((id) => {
+        const s = db[id] || {};
+        const item = document.createElement("div");
+        item.className = "recent-item";
+        item.innerHTML = `
+          <div><strong>${escapeHtml(id)}</strong></div>
+          <div class="muted">${escapeHtml(s.brand || "-")} • ${escapeHtml(s.material || "-")} • ${escapeHtml(s.color || "-")} • ${Number.isFinite(s.weight) ? s.weight + "g" : "-"}</div>
+        `;
+        item.addEventListener("click", () => openSpool(id));
+        el.recentSpools.appendChild(item);
+      });
+    }
+
+    // --- QR scan flow ---
+    async function scanQr() {
+      openModal("QR Scanner");
+      el.qrReader.classList.remove("hidden");
+      el.ocrVideo.classList.add("hidden");
+      el.overlayBox.classList.add("hidden");
+      el.ocrPreview.classList.add("hidden");
+      setModalStatus("Point camera at spool QR code", "ok");
+
+      try {
+        qrScanner = new Html5Qrcode("qr-reader");
+        await qrScanner.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 220, height: 220 } },
+          (decodedText) => {
+            const id = normalizeInventoryId(decodedText);
+            if (!id) {
+              setModalStatus("QR read but ID is invalid. Expected letters/numbers.", "warn");
+              return;
+            }
+
+            stopQr().then(() => {
+              closeScannerModal();
+              if (!db[id]) {
+                db[id] = { brand: "", material: "", color: "", weight: "" };
+              }
+              openSpool(id);
+            });
+          },
+          () => {}
+        );
+      } catch (err) {
+        setModalStatus("Unable to start QR scanner: " + err.message, "warn");
+      }
+    }
+
+    async function stopQr() {
+      if (!qrScanner) return;
+      try {
+        if (qrScanner.isScanning) {
+          await qrScanner.stop();
+        }
+      } catch (_) {}
+      try {
+        await qrScanner.clear();
+      } catch (_) {}
+      qrScanner = null;
+    }
+
+    // --- OCR scan flow for specs and weight ---
+    async function scanOcr(mode) {
+      openModal(mode === "specs" ? "Scan Specs" : "Scan Weight");
+      el.qrReader.classList.add("hidden");
+      el.ocrVideo.classList.remove("hidden");
+      el.overlayBox.classList.remove("hidden");
+      el.ocrPreview.classList.remove("hidden");
+      el.overlayLabel.textContent = mode === "specs" ? "Point camera at filament label" : "Point camera at scale display";
+      setModalStatus("Starting camera...", "ok");
+
+      try {
+        ocrStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" } },
+          audio: false
+        });
+
+        el.ocrVideo.srcObject = ocrStream;
+        await el.ocrVideo.play();
+        setModalStatus(mode === "specs" ? "Reading label text..." : "Reading scale numbers...", "ok");
+
+        startOcrLoop(mode);
+      } catch (err) {
+        setModalStatus("Unable to start OCR camera: " + err.message, "warn");
+      }
+    }
+
+    function startOcrLoop(mode) {
+      stopOcrLoop();
+      ocrInterval = setInterval(async () => {
+        if (ocrBusy) return;
+        ocrBusy = true;
+
+        try {
+          const frame = captureFrame();
+          const result = await Tesseract.recognize(frame, "eng", {
+            logger: () => {}
+          });
+
+          const text = (result.data.text || "").trim();
+          const confidence = Number(result.data.confidence || 0);
+          el.ocrPreview.textContent = text || "(No text yet)";
+
+          if (mode === "specs") {
+            handleSpecsText(text);
+            setModalStatus(`Specs OCR confidence: ${confidence.toFixed(1)}%`, confidence >= 45 ? "ok" : "warn");
+          } else {
+            handleWeightText(text, confidence);
+          }
+        } catch (err) {
+          setModalStatus("OCR error: " + err.message, "warn");
+        } finally {
+          ocrBusy = false;
+        }
+      }, 2200);
+    }
+
+    function stopOcrLoop() {
+      if (ocrInterval) {
+        clearInterval(ocrInterval);
+        ocrInterval = null;
+      }
+      ocrBusy = false;
+    }
+
+    function captureFrame() {
+      const w = el.ocrVideo.videoWidth || 640;
+      const h = el.ocrVideo.videoHeight || 480;
+      const scale = w > 900 ? 900 / w : 1;
+      const tw = Math.max(220, Math.floor(w * scale));
+      const th = Math.max(160, Math.floor(h * scale));
+
+      el.ocrCanvas.width = tw;
+      el.ocrCanvas.height = th;
+      const ctx = el.ocrCanvas.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(el.ocrVideo, 0, 0, tw, th);
+
+      // Return image data URL for in-memory OCR processing only.
+      return el.ocrCanvas.toDataURL("image/jpeg", 0.75);
+    }
+
+    // --- OCR text parsing helpers ---
+    function handleSpecsText(text) {
+      if (!text) return;
+      el.detectedText.value = text;
+
+      const { brand, material, color } = inferSpecs(text);
+      if (brand && !el.brand.value.trim()) el.brand.value = brand;
+      if (material && !el.material.value.trim()) el.material.value = material;
+      if (color && !el.color.value.trim()) el.color.value = color;
+    }
+
+    function inferSpecs(raw) {
+      const lines = raw
+        .split(/\r?\n/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const up = raw.toUpperCase();
+
+      let material = "";
+      for (const m of MATERIALS) {
+        if (up.includes(m.toUpperCase())) {
+          material = m;
+          break;
+        }
+      }
+
+      let brand = "";
+      if (lines.length) {
+        const candidate = lines.find((line) => /[A-Za-z]{3,}/.test(line)) || "";
+        brand = candidate.replace(/[^A-Za-z0-9+\- ]/g, "").trim();
+        if (brand.length > 24) brand = brand.slice(0, 24).trim();
+      }
+
+      const knownColors = [
+        "BLACK", "WHITE", "GRAY", "GREY", "RED", "GREEN", "BLUE", "YELLOW", "ORANGE", "PURPLE", "PINK", "BROWN", "SILVER", "GOLD", "CLEAR", "NATURAL"
+      ];
+      let color = "";
+      for (const c of knownColors) {
+        if (up.includes(c)) {
+          color = c === "GREY" ? "Gray" : c[0] + c.slice(1).toLowerCase();
+          break;
+        }
+      }
+
+      return { brand, material, color };
+    }
+
+    function handleWeightText(text, confidence) {
+      const parsed = parseWeightGrams(text);
+      el.detectedText.value = text || "";
+
+      if (!parsed) {
+        setModalStatus(`No valid weight detected. OCR confidence ${confidence.toFixed(1)}%`, "warn");
+        return;
+      }
+
+      latestWeightCandidate = {
+        grams: parsed.grams,
+        confidence: Math.max(0, Math.min(100, Math.round((confidence + parsed.scoreBoost) / 2)))
+      };
+
+      updateWeightCandidateUI();
+      setModalStatus(`Detected ${parsed.grams}g`, "ok");
+    }
+
+    function parseWeightGrams(raw) {
+      if (!raw) return null;
+      const clean = raw.replace(/,/g, ".");
+
+      const kgMatch = clean.match(/(\d+(?:\.\d+)?)\s*kg/i);
+      if (kgMatch) {
+        const kg = Number(kgMatch[1]);
+        if (Number.isFinite(kg)) {
+          return { grams: Math.round(kg * 1000), scoreBoost: 90 };
+        }
+      }
+
+      const gMatch = clean.match(/(\d+(?:\.\d+)?)\s*g\b/i);
+      if (gMatch) {
+        const g = Number(gMatch[1]);
+        if (Number.isFinite(g)) {
+          return { grams: Math.round(g), scoreBoost: 92 };
+        }
+      }
+
+      const plain = clean.match(/\b(\d{2,5})\b/);
+      if (plain) {
+        const g = Number(plain[1]);
+        if (Number.isFinite(g)) {
+          return { grams: Math.round(g), scoreBoost: 78 };
+        }
+      }
+
+      return null;
+    }
+
+    function updateWeightCandidateUI() {
+      if (!latestWeightCandidate) {
+        el.weightPendingWrap.classList.add("hidden");
+        el.useWeightBtn.disabled = true;
+        el.detectedWeightText.textContent = "-";
+        el.detectedWeightConfidence.textContent = "-";
+        return;
+      }
+
+      el.weightPendingWrap.classList.remove("hidden");
+      el.useWeightBtn.disabled = false;
+      el.detectedWeightText.textContent = `${latestWeightCandidate.grams}g`;
+      el.detectedWeightConfidence.textContent = `${latestWeightCandidate.confidence}%`;
+    }
+
+    function useDetectedWeight() {
+      if (!latestWeightCandidate) return;
+      el.weight.value = latestWeightCandidate.grams;
+      setModalStatus("Weight applied. Press Save to persist.", "ok");
+      closeScannerModal();
+    }
+
+    // --- Save and persistence ---
+    function saveCurrentSpool() {
+      if (!currentId) return;
+
+      db[currentId] = {
+        brand: el.brand.value.trim(),
+        material: el.material.value.trim(),
+        color: el.color.value.trim(),
+        weight: parseNumber(el.weight.value),
+        updatedAt: Date.now()
+      };
+
+      touchRecent(currentId);
+      persist();
+      renderRecent();
+
+      alert("Spool saved locally.");
+    }
+
+    function loadDb() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(DB_KEY) || "{}");
+        return parsed && typeof parsed === "object" ? parsed : {};
+      } catch {
+        return {};
+      }
+    }
+
+    function loadRecent() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]");
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function touchRecent(id) {
+      recentIds = [id, ...recentIds.filter((x) => x !== id)].slice(0, MAX_RECENT);
+    }
+
+    function persist() {
+      localStorage.setItem(DB_KEY, JSON.stringify(db));
+      localStorage.setItem(RECENT_KEY, JSON.stringify(recentIds));
+    }
+
+    // --- Modal and media cleanup ---
+    function openModal(title) {
+      el.modalTitle.textContent = title;
+      el.scannerModal.classList.remove("hidden");
+      el.scannerModal.setAttribute("aria-hidden", "false");
+    }
+
+    async function closeScannerModal() {
+      await stopQr();
+      stopOcrLoop();
+      stopOcrStream();
+
+      el.qrReader.classList.add("hidden");
+      el.ocrVideo.classList.add("hidden");
+      el.overlayBox.classList.add("hidden");
+      el.ocrPreview.classList.add("hidden");
+
+      el.scannerModal.classList.add("hidden");
+      el.scannerModal.setAttribute("aria-hidden", "true");
+    }
+
+    function stopOcrStream() {
+      if (ocrStream) {
+        ocrStream.getTracks().forEach((t) => t.stop());
+      }
+      ocrStream = null;
+      el.ocrVideo.srcObject = null;
+    }
+
+    window.addEventListener("beforeunload", () => {
+      closeScannerModal();
+    });
+
+    // --- Utility helpers ---
+    function setModalStatus(msg, kind = "") {
+      el.modalStatus.textContent = msg;
+      el.modalStatus.className = "status" + (kind ? ` ${kind}` : "");
+    }
+
+    function normalizeInventoryId(text) {
+      if (!text) return "";
+      const cleaned = String(text).toUpperCase().trim().replace(/[^A-Z0-9]/g, "");
+      return cleaned.slice(0, 24);
+    }
+
+    function parseNumber(v) {
+      const n = Number(v);
+      return Number.isFinite(n) ? Math.round(n) : "";
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+  </script>
+</body>
+</html>
