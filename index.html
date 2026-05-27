@@ -344,6 +344,11 @@
       </div>
       <div class="modal-body">
         <div id="modal-status" class="status">Initializing...</div>
+        <div class="row">
+          <button id="capture-btn" class="btn primary" style="width:100%;">Capture & Analyze</button>
+          <button id="apply-specs-btn" class="btn success hidden" style="width:100%;">Use Selected Specs</button>
+        </div>
+        <div id="candidate-list" class="mono hidden"></div>
         <div id="ocr-preview" class="mono hidden"></div>
       </div>
     </div>
@@ -359,7 +364,7 @@
   <script>
     // --- Storage and app state ---
     // Increment this on every edit so users can verify the latest prototype build.
-    const APP_VERSION = "1.0.2";
+    const APP_VERSION = "1.0.3";
     const VERSION_TOKEN = APP_VERSION.replace(/\./g, "_");
     const DB_KEY = `filamentInventorySpools_v${VERSION_TOKEN}`;
     const RECENT_KEY = `filamentInventoryRecent_v${VERSION_TOKEN}`;
@@ -376,7 +381,7 @@
 
     let qrScanner = null;
     let ocrStream = null;
-    let ocrInterval = null;
+    let currentOcrMode = null;
     let ocrBusy = false;
     let latestWeightCandidate = null;
 
@@ -404,6 +409,9 @@
       modalTitle: document.getElementById("modal-title"),
       modalStatus: document.getElementById("modal-status"),
       ocrPreview: document.getElementById("ocr-preview"),
+      captureBtn: document.getElementById("capture-btn"),
+      applySpecsBtn: document.getElementById("apply-specs-btn"),
+      candidateList: document.getElementById("candidate-list"),
       closeModalBtn: document.getElementById("close-modal-btn"),
       qrReader: document.getElementById("qr-reader"),
       ocrVideo: document.getElementById("ocr-video"),
@@ -422,6 +430,8 @@
     el.backHomeBtn.addEventListener("click", showHome);
     el.closeModalBtn.addEventListener("click", closeScannerModal);
     el.useWeightBtn.addEventListener("click", useDetectedWeight);
+    el.captureBtn.addEventListener("click", captureAndRunOcr);
+    el.applySpecsBtn.addEventListener("click", applySpecSelection);
 
     renderRecent();
 
@@ -525,11 +535,20 @@
 
     // --- OCR scan flow for specs and weight ---
     async function scanOcr(mode) {
+      currentOcrMode = mode;
       openModal(mode === "specs" ? "Scan Specs" : "Scan Weight");
       el.qrReader.classList.add("hidden");
       el.ocrVideo.classList.remove("hidden");
       el.overlayBox.classList.remove("hidden");
       el.ocrPreview.classList.remove("hidden");
+      el.captureBtn.classList.remove("hidden");
+      el.captureBtn.disabled = false;
+      el.applySpecsBtn.classList.toggle("hidden", mode !== "specs");
+      el.applySpecsBtn.disabled = true;
+      el.candidateList.classList.remove("hidden");
+      el.candidateList.textContent = mode === "specs"
+        ? "Candidates will appear here after capture."
+        : "Weight candidates will appear here after capture.";
       el.overlayLabel.textContent = mode === "specs" ? "Point camera at filament label" : "Point camera at scale display";
       setModalStatus("Starting camera...", "ok");
 
@@ -541,51 +560,49 @@
 
         el.ocrVideo.srcObject = ocrStream;
         await el.ocrVideo.play();
-        setModalStatus(mode === "specs" ? "Reading label text..." : "Reading scale numbers...", "ok");
-
-        startOcrLoop(mode);
+        setModalStatus("Camera ready. Hold steady and tap Capture & Analyze.", "ok");
       } catch (err) {
         setModalStatus("Unable to start OCR camera: " + err.message, "warn");
       }
     }
 
-    function startOcrLoop(mode) {
-      stopOcrLoop();
-      ocrInterval = setInterval(async () => {
-        if (ocrBusy) return;
-        ocrBusy = true;
-
-        try {
-          if (mode === "specs") {
-            const frame = captureFrame("specs", "normal");
-            const result = await Tesseract.recognize(frame, "eng", {
-              logger: () => {},
-              tessedit_pageseg_mode: "6"
-            });
-            const text = (result.data.text || "").trim();
-            const confidence = Number(result.data.confidence || 0);
-            el.ocrPreview.textContent = text || "(No text yet)";
-            handleSpecsText(text);
-            setModalStatus(`Specs OCR confidence: ${confidence.toFixed(1)}%`, confidence >= 45 ? "ok" : "warn");
-          } else {
-            const best = await runWeightOcrPasses();
-            el.ocrPreview.textContent = best.text || "(No text yet)";
-            handleWeightText(best.text, best.confidence);
-          }
-        } catch (err) {
-          setModalStatus("OCR error: " + err.message, "warn");
-        } finally {
-          ocrBusy = false;
+    async function captureAndRunOcr() {
+      if (!currentOcrMode || ocrBusy) return;
+      ocrBusy = true;
+      el.captureBtn.disabled = true;
+      setModalStatus("Analyzing captured frame...", "ok");
+      try {
+        const quality = getFrameQuality();
+        if (quality.blurScore < 18) {
+          setModalStatus("Image is blurry. Hold steady and move closer, then capture again.", "warn");
+          return;
         }
-      }, mode === "weight" ? 1100 : 1700);
-    }
+        if (quality.contrast < 24) {
+          setModalStatus("Low contrast detected. Improve lighting and avoid glare, then capture again.", "warn");
+          return;
+        }
 
-    function stopOcrLoop() {
-      if (ocrInterval) {
-        clearInterval(ocrInterval);
-        ocrInterval = null;
+        if (currentOcrMode === "specs") {
+          const frame = captureFrame("specs", "normal");
+          const result = await Tesseract.recognize(frame, "eng", {
+            logger: () => {},
+            tessedit_pageseg_mode: "6"
+          });
+          const text = (result.data.text || "").trim();
+          const confidence = Number(result.data.confidence || 0);
+          el.ocrPreview.textContent = text || "(No text yet)";
+          handleSpecsText(text, confidence);
+        } else {
+          const best = await runWeightOcrPasses();
+          el.ocrPreview.textContent = best.text || "(No text yet)";
+          handleWeightText(best.text, best.confidence, best.candidates || []);
+        }
+      } catch (err) {
+        setModalStatus("OCR error: " + err.message, "warn");
+      } finally {
+        ocrBusy = false;
+        el.captureBtn.disabled = false;
       }
-      ocrBusy = false;
     }
 
     function captureFrame(mode, variant = "normal") {
@@ -622,6 +639,46 @@
       const rw = Math.max(1, Math.floor(w * 0.76));
       const rh = Math.max(1, Math.floor(h * 0.6));
       return { x, y, w: rw, h: rh };
+    }
+
+    function getFrameQuality() {
+      const w = el.ocrVideo.videoWidth || 640;
+      const h = el.ocrVideo.videoHeight || 480;
+      el.ocrCanvas.width = w;
+      el.ocrCanvas.height = h;
+      const ctx = el.ocrCanvas.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(el.ocrVideo, 0, 0, w, h);
+      const r = getOverlayRegion(w, h);
+      const src = ctx.getImageData(r.x, r.y, r.w, r.h).data;
+
+      let sum = 0;
+      let sumSq = 0;
+      let count = 0;
+      const gray = new Float32Array(r.w * r.h);
+      for (let i = 0, p = 0; i < src.length; i += 4, p++) {
+        const g = 0.299 * src[i] + 0.587 * src[i + 1] + 0.114 * src[i + 2];
+        gray[p] = g;
+        sum += g;
+        sumSq += g * g;
+        count++;
+      }
+      const mean = sum / Math.max(1, count);
+      const variance = sumSq / Math.max(1, count) - mean * mean;
+      const contrast = Math.sqrt(Math.max(0, variance));
+
+      let edge = 0;
+      let edgeCount = 0;
+      for (let y = 1; y < r.h - 1; y += 2) {
+        for (let x = 1; x < r.w - 1; x += 2) {
+          const i = y * r.w + x;
+          const gx = gray[i + 1] - gray[i - 1];
+          const gy = gray[i + r.w] - gray[i - r.w];
+          edge += Math.abs(gx) + Math.abs(gy);
+          edgeCount++;
+        }
+      }
+      const blurScore = edge / Math.max(1, edgeCount);
+      return { contrast, blurScore };
     }
 
     function preprocessWeightImage(imageData, variant) {
@@ -671,7 +728,14 @@
           if (ap !== bp) return bp - ap;
           return b.confidence - a.confidence;
         });
-      return ranked[0] || { text: "", confidence: 0 };
+      return {
+        text: ranked[0]?.text || "",
+        confidence: ranked[0]?.confidence || 0,
+        candidates: ranked
+          .filter((r) => r.parsed)
+          .slice(0, 3)
+          .map((r) => ({ grams: r.parsed.grams, confidence: Math.round(r.confidence) }))
+      };
     }
 
     function preprocessSpecsImage(imageData) {
@@ -696,41 +760,33 @@
     }
 
     // --- OCR text parsing helpers ---
-    function handleSpecsText(text) {
+    function handleSpecsText(text, confidence) {
       if (!text) return;
       el.detectedText.value = text;
-
-      const { material, color } = inferSpecs(text);
-      if (material && !el.material.value.trim()) el.material.value = material;
-      if (color && !el.color.value.trim()) el.color.value = color;
+      const matches = inferSpecsCandidates(text);
+      renderSpecCandidates(matches);
+      setModalStatus(`Specs OCR confidence: ${confidence.toFixed(1)}%`, confidence >= 45 ? "ok" : "warn");
     }
 
-    function inferSpecs(raw) {
+    function inferSpecsCandidates(raw) {
       const up = normalizeOcr(raw).toUpperCase();
-
-      let material = "";
-      for (const m of MATERIALS) {
-        if (up.includes(m.toUpperCase())) {
-          material = m;
-          break;
-        }
-      }
-
-      let color = "";
-      for (const c of COLORS) {
-        if (up.includes(c)) {
-          color = c === "GREY" ? "Gray" : c[0] + c.slice(1).toLowerCase();
-          break;
-        }
-      }
-
-      return { material, color };
+      const materialMatches = MATERIALS.filter((m) => up.includes(m.toUpperCase()));
+      const colorMatches = COLORS.filter((c) => up.includes(c)).map((c) =>
+        c === "GREY" ? "Gray" : c[0] + c.slice(1).toLowerCase()
+      );
+      return {
+        material: materialMatches[0] || "",
+        color: colorMatches[0] || "",
+        materialOptions: materialMatches,
+        colorOptions: colorMatches
+      };
     }
 
-    function handleWeightText(text, confidence) {
+    function handleWeightText(text, confidence, candidates) {
       const normalized = normalizeOcr(text || "");
       const parsed = parseWeightGrams(normalized);
       el.detectedText.value = normalized || "";
+      renderWeightCandidates(candidates || []);
 
       if (!parsed) {
         setModalStatus(`No valid weight detected. OCR confidence ${confidence.toFixed(1)}%`, "warn");
@@ -744,6 +800,34 @@
 
       updateWeightCandidateUI();
       setModalStatus(`Detected ${parsed.grams}g`, "ok");
+    }
+
+    function renderWeightCandidates(candidates) {
+      if (!candidates.length) {
+        el.candidateList.textContent = "No reliable weight candidates found.";
+        return;
+      }
+      el.candidateList.textContent = candidates
+        .map((c, i) => `${i + 1}. ${c.grams}g (${c.confidence}%)`)
+        .join("\n");
+    }
+
+    function renderSpecCandidates(matches) {
+      const m = matches.materialOptions.length ? matches.materialOptions.join(", ") : "(none)";
+      const c = matches.colorOptions.length ? matches.colorOptions.join(", ") : "(none)";
+      el.candidateList.textContent = `Materials: ${m}\nColors: ${c}`;
+      el.applySpecsBtn.disabled = !(matches.material || matches.color);
+      el.applySpecsBtn.dataset.material = matches.material || "";
+      el.applySpecsBtn.dataset.color = matches.color || "";
+    }
+
+    function applySpecSelection() {
+      const material = el.applySpecsBtn.dataset.material || "";
+      const color = el.applySpecsBtn.dataset.color || "";
+      if (material && !el.material.value.trim()) el.material.value = material;
+      if (color && !el.color.value.trim()) el.color.value = color;
+      setModalStatus("Specs applied to fields. Press Save to persist.", "ok");
+      closeScannerModal();
     }
 
     function parseWeightGrams(raw) {
@@ -865,13 +949,17 @@
 
     async function closeScannerModal() {
       await stopQr();
-      stopOcrLoop();
+      currentOcrMode = null;
+      ocrBusy = false;
       stopOcrStream();
 
       el.qrReader.classList.add("hidden");
       el.ocrVideo.classList.add("hidden");
       el.overlayBox.classList.add("hidden");
       el.ocrPreview.classList.add("hidden");
+      el.candidateList.classList.add("hidden");
+      el.applySpecsBtn.classList.add("hidden");
+      el.captureBtn.classList.add("hidden");
 
       el.scannerModal.classList.add("hidden");
       el.scannerModal.setAttribute("aria-hidden", "true");
