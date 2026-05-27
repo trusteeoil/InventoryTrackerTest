@@ -3,21 +3,21 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#0f172a" />
+  <meta name="theme-color" content="#f8fafc" />
   <title>Filament Inventory Prototype</title>
   <style>
     /* --- Base layout and theme --- */
     :root {
-      --bg: #0b1020;
-      --panel: #131b34;
-      --panel-2: #0f172a;
-      --text: #e5e7eb;
-      --muted: #93a0ba;
-      --accent: #3b82f6;
-      --ok: #10b981;
-      --warn: #f59e0b;
-      --danger: #ef4444;
-      --border: #243254;
+      --bg: #eef2ff;
+      --panel: #ffffff;
+      --panel-2: #f8fafc;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #2563eb;
+      --ok: #059669;
+      --warn: #d97706;
+      --danger: #dc2626;
+      --border: #cbd5e1;
     }
 
     * { box-sizing: border-box; }
@@ -25,7 +25,7 @@
     body {
       margin: 0;
       font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      background: radial-gradient(circle at top, #172554 0%, var(--bg) 55%);
+      background: radial-gradient(circle at top, #dbeafe 0%, var(--bg) 60%);
       color: var(--text);
       min-height: 100vh;
     }
@@ -56,9 +56,9 @@
 
     .btn {
       appearance: none;
-      border: 1px solid #3b4f7d;
-      background: #1d2d52;
-      color: var(--text);
+      border: 1px solid #94a3b8;
+      background: #e2e8f0;
+      color: #0f172a;
       padding: 11px 14px;
       border-radius: 10px;
       cursor: pointer;
@@ -73,18 +73,20 @@
 
     .btn.primary {
       background: linear-gradient(180deg, #3b82f6, #2563eb);
-      border-color: #60a5fa;
+      border-color: #2563eb;
+      color: #ffffff;
     }
 
     .btn.success {
       background: linear-gradient(180deg, #10b981, #059669);
-      border-color: #34d399;
+      border-color: #059669;
+      color: #ffffff;
     }
 
     .btn.warn {
       background: linear-gradient(180deg, #f59e0b, #d97706);
-      border-color: #fbbf24;
-      color: #111827;
+      border-color: #d97706;
+      color: #ffffff;
     }
 
     .grid {
@@ -104,8 +106,8 @@
     input[type="number"],
     textarea {
       width: 100%;
-      background: #0b1227;
-      border: 1px solid #334a77;
+      background: #ffffff;
+      border: 1px solid #94a3b8;
       color: var(--text);
       border-radius: 9px;
       padding: 10px;
@@ -126,21 +128,21 @@
     }
 
     .recent-item {
-      border: 1px solid #2f436d;
+      border: 1px solid #cbd5e1;
       border-radius: 10px;
       padding: 10px;
-      background: rgba(15, 23, 42, 0.7);
+      background: #f8fafc;
       cursor: pointer;
     }
 
-    .recent-item strong { color: #bfdbfe; }
+    .recent-item strong { color: #1d4ed8; }
     .pill {
       display: inline-block;
       border-radius: 999px;
       padding: 3px 8px;
       font-size: 0.75rem;
-      border: 1px solid #38507d;
-      color: #bfdbfe;
+      border: 1px solid #93c5fd;
+      color: #1d4ed8;
       margin-left: 8px;
     }
 
@@ -148,13 +150,13 @@
       margin-top: 8px;
       padding: 8px 10px;
       border-radius: 9px;
-      border: 1px solid #3b4f7d;
-      background: #0d1731;
+      border: 1px solid #bfdbfe;
+      background: #eff6ff;
       font-size: 0.92rem;
     }
 
-    .status.ok { border-color: #1f9d76; }
-    .status.warn { border-color: #b97913; }
+    .status.ok { border-color: #34d399; }
+    .status.warn { border-color: #fbbf24; }
 
     /* --- Scanner modal and camera overlay --- */
     .modal {
@@ -171,8 +173,8 @@
     .modal-inner {
       width: 100%;
       max-width: 760px;
-      background: #0b1227;
-      border: 1px solid #2d4470;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
       border-radius: 14px;
       display: flex;
       flex-direction: column;
@@ -182,7 +184,7 @@
 
     .modal-head {
       padding: 10px;
-      border-bottom: 1px solid #2d4470;
+      border-bottom: 1px solid #cbd5e1;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -191,7 +193,7 @@
 
     .cam-wrap {
       position: relative;
-      background: #030712;
+      background: #e2e8f0;
       min-height: 260px;
       display: flex;
       align-items: center;
@@ -224,7 +226,8 @@
     }
 
     .overlay-box span {
-      background: rgba(15, 23, 42, 0.9);
+      background: rgba(15, 23, 42, 0.85);
+      color: #ffffff;
       padding: 4px 8px;
       border-radius: 8px;
       border: 1px solid #475569;
@@ -241,8 +244,8 @@
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
       white-space: pre-wrap;
       font-size: 0.84rem;
-      background: #020617;
-      border: 1px solid #1e293b;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
       border-radius: 8px;
       padding: 8px;
       max-height: 180px;
@@ -264,7 +267,7 @@
   <main class="app">
     <!-- --- Home screen section --- -->
     <section id="home-screen" class="card">
-      <h1>Filament Inventory Prototype</h1>
+      <h1>Filament Inventory Prototype <span class="pill" id="app-version-badge"></span></h1>
       <p class="muted">Prototype for QR + OCR workflow using local browser storage only.</p>
       <button id="scan-qr-btn" class="btn primary">Scan Spool QR</button>
       <div class="status warn" id="camera-note">
@@ -355,10 +358,17 @@
 
   <script>
     // --- Storage and app state ---
-    const DB_KEY = "filamentInventorySpools_v1";
-    const RECENT_KEY = "filamentInventoryRecent_v1";
+    // Increment this on every edit so users can verify the latest prototype build.
+    const APP_VERSION = "1.0.2";
+    const VERSION_TOKEN = APP_VERSION.replace(/\./g, "_");
+    const DB_KEY = `filamentInventorySpools_v${VERSION_TOKEN}`;
+    const RECENT_KEY = `filamentInventoryRecent_v${VERSION_TOKEN}`;
     const MAX_RECENT = 10;
     const MATERIALS = ["PLA", "PLA+", "PETG", "ABS", "ASA", "TPU", "NYLON"];
+    const COLORS = [
+      "BLACK", "WHITE", "GRAY", "GREY", "RED", "GREEN", "BLUE", "YELLOW",
+      "ORANGE", "PURPLE", "PINK", "BROWN", "SILVER", "GOLD", "CLEAR", "NATURAL"
+    ];
 
     let db = loadDb();
     let recentIds = loadRecent();
@@ -401,6 +411,8 @@
       overlayLabel: document.querySelector("#overlay-box span"),
       ocrCanvas: document.getElementById("ocr-canvas")
     };
+    document.getElementById("app-version-badge").textContent = `v${APP_VERSION}`;
+    document.title = `Filament Inventory Prototype v${APP_VERSION}`;
 
     // --- Event wiring ---
     el.scanQrBtn.addEventListener("click", scanQr);
@@ -544,28 +556,21 @@
         ocrBusy = true;
 
         try {
-          const frame = captureFrame(mode);
-          const ocrOptions = mode === "weight"
-            ? {
-                logger: () => {},
-                tessedit_pageseg_mode: "7",
-                tessedit_char_whitelist: "0123456789.kgG "
-              }
-            : {
-                logger: () => {},
-                tessedit_pageseg_mode: "6"
-              };
-          const result = await Tesseract.recognize(frame, "eng", ocrOptions);
-
-          const text = (result.data.text || "").trim();
-          const confidence = Number(result.data.confidence || 0);
-          el.ocrPreview.textContent = text || "(No text yet)";
-
           if (mode === "specs") {
+            const frame = captureFrame("specs", "normal");
+            const result = await Tesseract.recognize(frame, "eng", {
+              logger: () => {},
+              tessedit_pageseg_mode: "6"
+            });
+            const text = (result.data.text || "").trim();
+            const confidence = Number(result.data.confidence || 0);
+            el.ocrPreview.textContent = text || "(No text yet)";
             handleSpecsText(text);
             setModalStatus(`Specs OCR confidence: ${confidence.toFixed(1)}%`, confidence >= 45 ? "ok" : "warn");
           } else {
-            handleWeightText(text, confidence);
+            const best = await runWeightOcrPasses();
+            el.ocrPreview.textContent = best.text || "(No text yet)";
+            handleWeightText(best.text, best.confidence);
           }
         } catch (err) {
           setModalStatus("OCR error: " + err.message, "warn");
@@ -583,7 +588,7 @@
       ocrBusy = false;
     }
 
-    function captureFrame(mode) {
+    function captureFrame(mode, variant = "normal") {
       const w = el.ocrVideo.videoWidth || 640;
       const h = el.ocrVideo.videoHeight || 480;
       const scale = w > 900 ? 900 / w : 1;
@@ -598,7 +603,7 @@
       const region = getOverlayRegion(tw, th);
       const source = ctx.getImageData(region.x, region.y, region.w, region.h);
       const processed = mode === "weight"
-        ? preprocessWeightImage(source)
+        ? preprocessWeightImage(source, variant)
         : preprocessSpecsImage(source);
 
       // Keep OCR in memory only: draw processed region to hidden canvas.
@@ -619,24 +624,54 @@
       return { x, y, w: rw, h: rh };
     }
 
-    function preprocessWeightImage(imageData) {
+    function preprocessWeightImage(imageData, variant) {
       const { width, height, data } = imageData;
       const out = new ImageData(width, height);
       const o = out.data;
 
-      // Convert to high-contrast binary image to isolate 7-segment style digits.
+      // Seven-segment-oriented preprocessing with threshold/inversion variants.
+      const threshold = variant === "high" ? 140 : 115;
+      const inverted = variant === "invert";
       for (let i = 0; i < data.length; i += 4) {
         const r = data[i];
         const g = data[i + 1];
         const b = data[i + 2];
         const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-        const boost = lum > 125 ? 255 : 0;
+        let boost = lum > threshold ? 255 : 0;
+        if (inverted) boost = 255 - boost;
         o[i] = boost;
         o[i + 1] = boost;
         o[i + 2] = boost;
         o[i + 3] = 255;
       }
       return out;
+    }
+
+    async function runWeightOcrPasses() {
+      const variants = ["normal", "high", "invert"];
+      const results = [];
+      for (const variant of variants) {
+        const frame = captureFrame("weight", variant);
+        const result = await Tesseract.recognize(frame, "eng", {
+          logger: () => {},
+          tessedit_pageseg_mode: "7",
+          tessedit_char_whitelist: "0123456789.kgG "
+        });
+        results.push({
+          text: (result.data.text || "").trim(),
+          confidence: Number(result.data.confidence || 0)
+        });
+      }
+
+      const ranked = results
+        .map((r) => ({ ...r, parsed: parseWeightGrams(r.text) }))
+        .sort((a, b) => {
+          const ap = a.parsed ? 1 : 0;
+          const bp = b.parsed ? 1 : 0;
+          if (ap !== bp) return bp - ap;
+          return b.confidence - a.confidence;
+        });
+      return ranked[0] || { text: "", confidence: 0 };
     }
 
     function preprocessSpecsImage(imageData) {
@@ -665,17 +700,12 @@
       if (!text) return;
       el.detectedText.value = text;
 
-      const { brand, material, color } = inferSpecs(text);
-      if (brand && !el.brand.value.trim()) el.brand.value = brand;
+      const { material, color } = inferSpecs(text);
       if (material && !el.material.value.trim()) el.material.value = material;
       if (color && !el.color.value.trim()) el.color.value = color;
     }
 
     function inferSpecs(raw) {
-      const lines = raw
-        .split(/\r?\n/)
-        .map((s) => s.trim())
-        .filter(Boolean);
       const up = normalizeOcr(raw).toUpperCase();
 
       let material = "";
@@ -686,28 +716,15 @@
         }
       }
 
-      let brand = "";
-      if (lines.length) {
-        const candidate = lines.find((line) => {
-          const v = line.toUpperCase();
-          return /[A-Z]{3,}/.test(v) && !MATERIALS.includes(v.replace(/\s+/g, ""));
-        }) || "";
-        brand = candidate.replace(/[^A-Za-z0-9+\- ]/g, "").trim();
-        if (brand.length > 24) brand = brand.slice(0, 24).trim();
-      }
-
-      const knownColors = [
-        "BLACK", "WHITE", "GRAY", "GREY", "RED", "GREEN", "BLUE", "YELLOW", "ORANGE", "PURPLE", "PINK", "BROWN", "SILVER", "GOLD", "CLEAR", "NATURAL"
-      ];
       let color = "";
-      for (const c of knownColors) {
+      for (const c of COLORS) {
         if (up.includes(c)) {
           color = c === "GREY" ? "Gray" : c[0] + c.slice(1).toLowerCase();
           break;
         }
       }
 
-      return { brand, material, color };
+      return { material, color };
     }
 
     function handleWeightText(text, confidence) {
